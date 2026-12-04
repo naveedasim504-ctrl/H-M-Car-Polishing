@@ -11,7 +11,10 @@ interface HeroProps {
   onSelectService?: (serviceTitle: string) => void;
 }
 
-const HERO_VIDEO_SRC = '/assets/aistudio/b_AI_VIDEO_PROMPT___H__9fce5ea5.mp4';
+const HERO_VIDEO_WEBM_SRC = '/assets/aistudio/hero-studio-film.webm';
+const HERO_VIDEO_MP4_SRC = '/assets/aistudio/hero-studio-film.mp4';
+const HERO_POSTER_WEBP_SRC = '/assets/aistudio/hero-studio-poster.webp';
+const HERO_POSTER_JPG_SRC = '/assets/aistudio/hero-studio-poster.jpg';
 
 const FLOATING_SERVICES = SERVICES;
 
@@ -27,6 +30,7 @@ export function Hero({
   const cardsLayerRef = useRef<HTMLDivElement>(null);
 
   const reduced = prefersReducedMotion();
+  const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -186,27 +190,49 @@ export function Hero({
         style={{ y: scrollVideoY, opacity: scrollVideoOpacity }}
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="h-full w-full">
-          {!videoError ? (
+        <div className="relative h-full w-full">
+          {/* Immediate Frame 0 poster visible from first paint until video frames are ready (or on error / reduced motion) */}
+          <picture className="pointer-events-none absolute inset-0 block h-full w-full">
+            <source srcSet={HERO_POSTER_WEBP_SRC} type="image/webp" />
+            <img
+              src={HERO_POSTER_JPG_SRC}
+              alt="H&M Car Polishing studio detailing film preview"
+              fetchPriority="high"
+              decoding="async"
+              className="h-full w-full object-cover object-[center_45%]"
+            />
+          </picture>
+
+          {!videoError && (
             <video
               ref={videoRef}
-              src={HERO_VIDEO_SRC}
+              poster={HERO_POSTER_WEBP_SRC}
               autoPlay={!reduced}
               muted
               loop
               playsInline
-              preload="metadata"
-              onPlay={() => {
+              preload={reduced ? 'none' : 'auto'}
+              onLoadedData={() => setVideoReady(true)}
+              onPlaying={() => {
+                setVideoReady(true);
                 setIsPlaying(true);
                 setAutoplayBlocked(false);
               }}
               onPause={() => setIsPlaying(false)}
               onError={() => setVideoError(true)}
               aria-label="H&M Car Polishing detailing and polishing showcase video"
-              className="h-full w-full object-cover object-[center_45%]"
-            />
-          ) : (
-            <div className="h-full w-full bg-[radial-gradient(ellipse_at_60%_40%,#171C21_0%,#0E1215_50%,#080A0C_100%)]" />
+              className={cn(
+                'relative h-full w-full object-cover object-[center_45%] transition-opacity duration-300',
+                videoReady ? 'opacity-100' : 'opacity-0'
+              )}
+            >
+              <source src={HERO_VIDEO_WEBM_SRC} type="video/webm" />
+              <source
+                src={HERO_VIDEO_MP4_SRC}
+                type="video/mp4"
+                onError={() => setVideoError(true)}
+              />
+            </video>
           )}
         </div>
 
