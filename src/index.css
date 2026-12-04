@@ -37,27 +37,6 @@
   }
 }
 
-@keyframes lightSweep {
-  0% {
-    transform: translateX(-120%) skewX(-18deg);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.25;
-  }
-  80% {
-    opacity: 0.15;
-  }
-  100% {
-    transform: translateX(220%) skewX(-18deg);
-    opacity: 0;
-  }
-}
-
-.studio-light-sweep {
-  animation: lightSweep 9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-
 @keyframes heroFloat {
   0%,
   100% {
@@ -72,7 +51,6 @@
   animation: heroFloat 6.5s ease-in-out infinite;
 }
 
-[data-tab-hidden="true"] .studio-light-sweep,
 [data-tab-hidden="true"] .hero-float-card {
   animation-play-state: paused;
 }
@@ -80,10 +58,6 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  .studio-light-sweep {
-    animation: none;
-    opacity: 0;
   }
   .hero-float-card {
     animation: none;

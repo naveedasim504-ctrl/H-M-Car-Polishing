@@ -11,10 +11,24 @@ interface HeroProps {
   onSelectService?: (serviceTitle: string) => void;
 }
 
-const HERO_VIDEO_WEBM_SRC = '/assets/aistudio/hero-studio-film.webm';
-const HERO_VIDEO_MP4_SRC = '/assets/aistudio/hero-studio-film.mp4';
-const HERO_POSTER_WEBP_SRC = '/assets/aistudio/hero-studio-poster.webp';
-const HERO_POSTER_JPG_SRC = '/assets/aistudio/hero-studio-poster.jpg';
+const PORTRAIT_HERO_QUERY = '(max-width: 767px), (orientation: portrait) and (max-width: 1023px)';
+
+const HERO_MEDIA = {
+  desktop: {
+    webm: '/assets/aistudio/hero-studio-film.webm',
+    mp4: '/assets/aistudio/hero-studio-film.mp4',
+    posterWebp: '/assets/aistudio/hero-studio-poster.webp',
+    posterJpg: '/assets/aistudio/hero-studio-poster.jpg',
+    objectPositionClass: 'object-[center_45%]',
+  },
+  mobile: {
+    webm: '/assets/aistudio/hero-studio-mobile.webm',
+    mp4: '/assets/aistudio/hero-studio-mobile.mp4',
+    posterWebp: '/assets/aistudio/hero-studio-mobile-poster.webp',
+    posterJpg: '/assets/aistudio/hero-studio-mobile-poster.jpg',
+    objectPositionClass: 'object-center',
+  },
+} as const;
 
 const FLOATING_SERVICES = SERVICES;
 
@@ -25,17 +39,53 @@ export function Hero({
 }: HeroProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const lightingLayerRef = useRef<HTMLDivElement>(null);
   const typographyLayerRef = useRef<HTMLDivElement>(null);
   const cardsLayerRef = useRef<HTMLDivElement>(null);
 
   const reduced = prefersReducedMotion();
+  const [isPortraitHero, setIsPortraitHero] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia(PORTRAIT_HERO_QUERY).matches;
+  });
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
+
+  const activeVariant = isPortraitHero ? 'mobile' : 'desktop';
+  const activeMedia = HERO_MEDIA[activeVariant];
+
+  // Switch between desktop (16:9) and mobile (9:16) compositions without downloading both
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+
+    const mql = window.matchMedia(PORTRAIT_HERO_QUERY);
+    const updateMatch = (matches: boolean) => {
+      setIsPortraitHero((prev) => {
+        if (prev !== matches) {
+          setVideoReady(false);
+          setVideoError(false);
+          setIsPlaying(false);
+        }
+        return matches;
+      });
+    };
+
+    updateMatch(mql.matches);
+    const handleChange = (e: MediaQueryListEvent) => updateMatch(e.matches);
+
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handleChange);
+      return () => mql.removeEventListener('change', handleChange);
+    }
+
+    mql.addListener(handleChange);
+    return () => mql.removeListener(handleChange);
+  }, []);
 
   // Scroll-driven depth & smooth transition into Services section
   const { scrollYProgress } = useScroll({
@@ -53,6 +103,12 @@ export function Hero({
     if (!video) return;
 
     if (reduced) {
+      video.pause();
+      setIsPlaying(false);
+      return;
+    }
+
+    if (userPaused) {
       video.pause();
       setIsPlaying(false);
       return;
@@ -94,7 +150,7 @@ export function Hero({
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [reduced, userPaused]);
+  }, [reduced, userPaused, activeVariant]);
 
   // Smooth, restrained 3D mouse parallax on fine-pointer desktop (disabled on touch)
   useEffect(() => {
@@ -111,9 +167,6 @@ export function Hero({
       currentX += (targetX - currentX) * 0.08;
       currentY += (targetY - currentY) * 0.08;
 
-      if (lightingLayerRef.current) {
-        lightingLayerRef.current.style.transform = `translate3d(${(-currentX * 18).toFixed(2)}px, ${(-currentY * 12).toFixed(2)}px, 0)`;
-      }
       if (typographyLayerRef.current) {
         typographyLayerRef.current.style.transform = `perspective(1400px) translate3d(${(currentX * 7).toFixed(2)}px, ${(currentY * 5).toFixed(2)}px, 24px)`;
       }
@@ -183,7 +236,8 @@ export function Hero({
       ref={sectionRef}
       id="home"
       data-tab-hidden={tabHidden ? 'true' : 'false'}
-      className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden bg-[#080A0C] pt-24 pb-10 lg:pb-14"
+      data-hero-variant={activeVariant}
+      className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden bg-[#080A0C] pt-24 pb-8 sm:pt-28 sm:pb-10 lg:pb-14"
     >
       {/* Background Video & Fallback Layer (pointer-events-none so nav/clicks are never blocked) */}
       <motion.div
@@ -191,28 +245,33 @@ export function Hero({
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
         <div className="relative h-full w-full">
-          {/* Immediate Frame 0 poster visible from first paint until video frames are ready (or on error / reduced motion) */}
-          <picture className="pointer-events-none absolute inset-0 block h-full w-full">
-            <source srcSet={HERO_POSTER_WEBP_SRC} type="image/webp" />
+          {/* Immediate Frame 0 poster matching active breakpoint until video frames are ready (or on error / reduced motion) */}
+          <picture
+            key={activeVariant}
+            className="pointer-events-none absolute inset-0 block h-full w-full"
+          >
+            <source srcSet={activeMedia.posterWebp} type="image/webp" />
             <img
-              src={HERO_POSTER_JPG_SRC}
+              src={activeMedia.posterJpg}
               alt="H&M Car Polishing studio detailing film preview"
               fetchPriority="high"
               decoding="async"
-              className="h-full w-full object-cover object-[center_45%]"
+              className={cn('h-full w-full object-cover', activeMedia.objectPositionClass)}
             />
           </picture>
 
           {!videoError && (
             <video
+              key={activeVariant}
               ref={videoRef}
-              poster={HERO_POSTER_WEBP_SRC}
+              poster={activeMedia.posterWebp}
               autoPlay={!reduced}
               muted
               loop
               playsInline
               preload={reduced ? 'none' : 'auto'}
               onLoadedData={() => setVideoReady(true)}
+              onCanPlay={() => setVideoReady(true)}
               onPlaying={() => {
                 setVideoReady(true);
                 setIsPlaying(true);
@@ -222,13 +281,14 @@ export function Hero({
               onError={() => setVideoError(true)}
               aria-label="H&M Car Polishing detailing and polishing showcase video"
               className={cn(
-                'relative h-full w-full object-cover object-[center_45%] transition-opacity duration-300',
+                'relative h-full w-full object-cover transition-opacity duration-300',
+                activeMedia.objectPositionClass,
                 videoReady ? 'opacity-100' : 'opacity-0'
               )}
             >
-              <source src={HERO_VIDEO_WEBM_SRC} type="video/webm" />
+              <source src={activeMedia.webm} type="video/webm" />
               <source
-                src={HERO_VIDEO_MP4_SRC}
+                src={activeMedia.mp4}
                 type="video/mp4"
                 onError={() => setVideoError(true)}
               />
@@ -236,24 +296,18 @@ export function Hero({
           )}
         </div>
 
-        {/* Cinematic Atmospheric Lighting Layer (restrained so video stays vivid) */}
-        <div
-          ref={lightingLayerRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 will-change-transform"
-        >
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_35%,rgba(182,154,106,0.12)_0%,transparent_58%)]" />
-          <div className="studio-light-sweep absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-        </div>
-
-        {/* Measured directional scrims for text legibility without obscuring the polishing action */}
+        {/* Crisp edge-only contrast protection (no blur, no light-sweep haze, vehicle center stays vivid) */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#080A0C]/90 via-[#080A0C]/45 to-[#080A0C]/20"
+          className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(8,10,12,0.38)_0%,transparent_22%)]"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#080A0C] via-[#080A0C]/15 to-[#080A0C]/55"
+          className="absolute inset-0 bg-[linear-gradient(to_top,rgba(8,10,12,0.88)_0%,rgba(8,10,12,0.52)_28%,rgba(8,10,12,0.12)_56%,transparent_76%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="hidden lg:block absolute inset-0 bg-[linear-gradient(to_right,rgba(8,10,12,0.68)_0%,rgba(8,10,12,0.28)_34%,transparent_58%)]"
         />
       </motion.div>
 
@@ -275,16 +329,17 @@ export function Hero({
       {/* Foreground 3D Composition */}
       <motion.div
         style={{ y: scrollContentY, opacity: scrollContentOpacity }}
-        className="relative z-10 mx-auto w-full max-w-[1440px] px-6 lg:px-12"
+        className="relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-6 lg:px-12"
       >
-        <div className="grid grid-cols-1 items-end gap-10 lg:grid-cols-12 lg:gap-12">
+        <div className="grid grid-cols-1 items-end gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left Column: 3D Typography & Primary CTAs */}
           <div ref={typographyLayerRef} className="max-w-2xl will-change-transform lg:col-span-7">
             <motion.p
               initial={reduced ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium tracking-wide text-[#C5CBD0]"
+              className="mb-3.5 sm:mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium tracking-wide text-[#C5CBD0]"
+              style={{ textShadow: '0 2px 10px rgba(0, 0, 0, 0.85)' }}
             >
               <span>{BUSINESS_INFO.name}</span>
               <span aria-hidden="true" className="text-[#B69A6A]">·</span>
@@ -299,10 +354,10 @@ export function Hero({
               transition={{ duration: 0.85, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
               className="font-display font-semibold tracking-tight text-[#F5F5F3] [text-wrap:balance] [transform-style:preserve-3d]"
               style={{
-                fontSize: 'clamp(2.5rem, 5.2vw, 4.6rem)',
-                lineHeight: 1.03,
+                fontSize: 'clamp(2.15rem, 5vw, 4.6rem)',
+                lineHeight: 1.04,
                 textShadow:
-                  '0 14px 34px rgba(0, 0, 0, 0.78), 0 2px 6px rgba(0, 0, 0, 0.85)',
+                  '0 14px 34px rgba(0, 0, 0, 0.82), 0 2px 8px rgba(0, 0, 0, 0.9)',
               }}
             >
               Car Polishing, Detailing &amp; Paint Care in Dubai.
@@ -312,8 +367,8 @@ export function Hero({
               initial={reduced ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.75, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-5 max-w-xl text-base leading-relaxed text-[#C5CBD0] sm:text-lg"
-              style={{ textShadow: '0 2px 12px rgba(0,0,0,0.75)' }}
+              className="mt-4 sm:mt-5 max-w-xl text-sm sm:text-base md:text-lg leading-relaxed text-[#E2E6EA]"
+              style={{ textShadow: '0 2px 14px rgba(0,0,0,0.88)' }}
             >
               Interior and exterior detailing, polishing, paint correction, vehicle wrapping, and dent and scratch care in Al Quoz—contact us directly to discuss your car.
             </motion.p>
@@ -322,12 +377,12 @@ export function Hero({
               initial={reduced ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.75, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-8 flex flex-wrap items-center gap-3.5"
+              className="mt-6 sm:mt-8 flex flex-wrap items-center gap-3 sm:gap-3.5"
             >
               <button
                 type="button"
                 onClick={onExploreServices}
-                className="inline-flex min-h-[44px] items-center gap-2.5 rounded-sm bg-[#B69A6A] px-7 py-3.5 text-xs font-semibold tracking-wider text-[#080A0C] uppercase shadow-[0_12px_30px_rgba(0,0,0,0.45)] transition-colors duration-150 hover:bg-[#C7AC7C] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2.5 rounded-sm bg-[#B69A6A] px-6 sm:px-7 py-3 sm:py-3.5 text-xs font-semibold tracking-wider text-[#080A0C] uppercase shadow-[0_12px_30px_rgba(0,0,0,0.45)] transition-colors duration-150 hover:bg-[#C7AC7C] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Explore Our Services</span>
                 <ArrowDownRight className="h-4 w-4" aria-hidden="true" />
@@ -336,7 +391,7 @@ export function Hero({
               <button
                 type="button"
                 onClick={onContactClick}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#C5CBD0]/35 bg-[#121619]/75 px-7 py-3.5 text-xs font-semibold tracking-wider text-[#F5F5F3] uppercase transition-colors duration-150 hover:border-[#B69A6A] hover:text-[#B69A6A] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#C5CBD0]/40 bg-[#121619]/85 px-6 sm:px-7 py-3 sm:py-3.5 text-xs font-semibold tracking-wider text-[#F5F5F3] uppercase transition-colors duration-150 hover:border-[#B69A6A] hover:text-[#B69A6A] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Contact Us
               </button>
@@ -349,8 +404,8 @@ export function Hero({
                   className={cn(
                     'inline-flex min-h-[44px] items-center gap-2 rounded-sm border px-4 py-3 text-xs font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                     autoplayBlocked
-                      ? 'border-[#B69A6A] bg-[#080A0C]/85 text-[#B69A6A] hover:bg-[#B69A6A] hover:text-[#080A0C]'
-                      : 'border-white/15 bg-[#080A0C]/60 text-[#C5CBD0] hover:border-[#B69A6A]/60 hover:text-[#F5F5F3]'
+                      ? 'border-[#B69A6A] bg-[#080A0C]/90 text-[#B69A6A] hover:bg-[#B69A6A] hover:text-[#080A0C]'
+                      : 'border-white/20 bg-[#080A0C]/75 text-[#C5CBD0] hover:border-[#B69A6A]/60 hover:text-[#F5F5F3]'
                   )}
                 >
                   {isPlaying ? (
@@ -369,13 +424,13 @@ export function Hero({
             </motion.div>
           </div>
 
-          {/* Right Column: Floating Service Cards */}
+          {/* Right Column: Floating Service Cards (sharp opaque cards, no backdrop-blur haze) */}
           <motion.div
             ref={cardsLayerRef}
             initial={reduced ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="grid grid-cols-2 gap-3 will-change-transform lg:col-span-5"
+            className="grid grid-cols-2 gap-2.5 sm:gap-3 will-change-transform lg:col-span-5"
           >
             {FLOATING_SERVICES.map((service, idx) => {
               const isFifth = idx === FLOATING_SERVICES.length - 1;
@@ -394,7 +449,7 @@ export function Hero({
                     animationDelay: `${idx * 0.9}s`,
                   }}
                   className={cn(
-                    'hero-float-card group relative flex flex-col justify-between rounded-sm border border-white/15 bg-[#080A0C]/60 p-3.5 text-left backdrop-blur-md shadow-[0_18px_42px_rgba(0,0,0,0.55)] transition-[transform,border-color,background-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#B69A6A]/70 hover:bg-[#121619]/80 cursor-pointer sm:p-4',
+                    'hero-float-card group relative flex flex-col justify-between rounded-sm border border-white/15 bg-[#080A0C]/78 p-3 text-left shadow-[0_18px_42px_rgba(0,0,0,0.55)] transition-[transform,border-color,background-color] duration-200 ease-out hover:-translate-y-1 hover:border-[#B69A6A]/70 hover:bg-[#121619]/92 cursor-pointer sm:p-4',
                     isFifth && 'col-span-2'
                   )}
                 >
@@ -407,7 +462,7 @@ export function Hero({
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="mt-2.5">
+                  <div className="mt-2 sm:mt-2.5">
                     <p className="font-display text-sm font-medium text-[#F5F5F3] sm:text-base">
                       {service.title}
                     </p>
