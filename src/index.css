@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #080A0C;
+  --color-graphite: #121619;
+  --color-metallic: #20262B;
+  --color-silver: #C5CBD0;
+  --color-soft-white: #F5F5F3;
+  --color-champagne: #B69A6A;
+}
+
+@layer base {
+  html {
+    background-color: #080A0C;
+    color: #F5F5F3;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #080A0C;
+    color: #F5F5F3;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid #B69A6A;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes lightSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.25;
+  }
+  80% {
+    opacity: 0.15;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.studio-light-sweep {
+  animation: lightSweep 9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes heroFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.hero-float-card {
+  animation: heroFloat 6.5s ease-in-out infinite;
+}
+
+[data-tab-hidden="true"] .studio-light-sweep,
+[data-tab-hidden="true"] .hero-float-card {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .studio-light-sweep {
+    animation: none;
+    opacity: 0;
+  }
+  .hero-float-card {
+    animation: none;
+  }
+}

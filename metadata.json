@@ -1,0 +1,6 @@
+{
+  "name": "H&M Car Polishing",
+  "description": "Professional car detailing, car polishing, paint correction, vehicle wrapping, and dent and scratch removal in Al Quoz Industrial Area 3, Dubai, UAE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
