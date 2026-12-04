@@ -11,24 +11,13 @@ interface HeroProps {
   onSelectService?: (serviceTitle: string) => void;
 }
 
-const PORTRAIT_HERO_QUERY = '(max-width: 767px), (orientation: portrait) and (max-width: 1023px)';
+const DESKTOP_BREAKPOINT_QUERY = '(min-width: 768px)';
 
-const HERO_MEDIA = {
-  desktop: {
-    webm: '/assets/aistudio/hero-studio-film.webm',
-    mp4: '/assets/aistudio/hero-studio-film.mp4',
-    posterWebp: '/assets/aistudio/hero-studio-poster.webp',
-    posterJpg: '/assets/aistudio/hero-studio-poster.jpg',
-    objectPositionClass: 'object-[center_45%]',
-  },
-  mobile: {
-    webm: '/assets/aistudio/hero-studio-mobile.webm',
-    mp4: '/assets/aistudio/hero-studio-mobile.mp4',
-    posterWebp: '/assets/aistudio/hero-studio-mobile-poster.webp',
-    posterJpg: '/assets/aistudio/hero-studio-mobile-poster.jpg',
-    objectPositionClass: 'object-center',
-  },
-} as const;
+const HERO_VIDEO_WEBM_SRC = '/assets/aistudio/hero-studio-film.webm';
+const HERO_VIDEO_MP4_SRC = '/assets/aistudio/hero-studio-film.mp4';
+const HERO_VIDEO_ORIGINAL_MP4_SRC = '/assets/aistudio/b_AI_VIDEO_PROMPT___H__9fce5ea5.mp4';
+const HERO_POSTER_WEBP_SRC = '/assets/aistudio/hero-studio-poster.webp';
+const HERO_POSTER_JPG_SRC = '/assets/aistudio/hero-studio-poster.jpg';
 
 const FLOATING_SERVICES = SERVICES;
 
@@ -43,11 +32,11 @@ export function Hero({
   const cardsLayerRef = useRef<HTMLDivElement>(null);
 
   const reduced = prefersReducedMotion();
-  const [isPortraitHero, setIsPortraitHero] = useState<boolean>(() => {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return false;
+      return true;
     }
-    return window.matchMedia(PORTRAIT_HERO_QUERY).matches;
+    return window.matchMedia(DESKTOP_BREAKPOINT_QUERY).matches;
   });
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
@@ -56,27 +45,13 @@ export function Hero({
   const [userPaused, setUserPaused] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
 
-  const activeVariant = isPortraitHero ? 'mobile' : 'desktop';
-  const activeMedia = HERO_MEDIA[activeVariant];
-
-  // Switch between desktop (16:9) and mobile (9:16) compositions without downloading both
+  // Track desktop (>=768px) vs mobile (<768px) for scroll depth without reloading the single video
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
 
-    const mql = window.matchMedia(PORTRAIT_HERO_QUERY);
-    const updateMatch = (matches: boolean) => {
-      setIsPortraitHero((prev) => {
-        if (prev !== matches) {
-          setVideoReady(false);
-          setVideoError(false);
-          setIsPlaying(false);
-        }
-        return matches;
-      });
-    };
-
-    updateMatch(mql.matches);
-    const handleChange = (e: MediaQueryListEvent) => updateMatch(e.matches);
+    const mql = window.matchMedia(DESKTOP_BREAKPOINT_QUERY);
+    setIsDesktop(mql.matches);
+    const handleChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
 
     if (typeof mql.addEventListener === 'function') {
       mql.addEventListener('change', handleChange);
@@ -87,15 +62,23 @@ export function Hero({
     return () => mql.removeListener(handleChange);
   }, []);
 
-  // Scroll-driven depth & smooth transition into Services section
+  // Scroll-driven depth on desktop & smooth transition into Services section
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end start'],
   });
-  const scrollVideoY = useTransform(scrollYProgress, [0, 1], [0, reduced ? 0 : 72]);
-  const scrollVideoOpacity = useTransform(scrollYProgress, [0, 1], [1, reduced ? 1 : 0.32]);
-  const scrollContentY = useTransform(scrollYProgress, [0, 1], [0, reduced ? 0 : -30]);
-  const scrollContentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, reduced ? 1 : 0.15]);
+  const scrollVideoY = useTransform(scrollYProgress, [0, 1], [0, reduced || !isDesktop ? 0 : 72]);
+  const scrollVideoOpacity = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [1, reduced ? 1 : isDesktop ? 0.32 : 0.65]
+  );
+  const scrollContentY = useTransform(scrollYProgress, [0, 1], [0, reduced || !isDesktop ? 0 : -30]);
+  const scrollContentOpacity = useTransform(
+    scrollYProgress,
+    [0, 0.85],
+    [1, reduced || !isDesktop ? 1 : 0.15]
+  );
 
   // Video playback lifecycle, autoplay-block detection, and tab-visibility throttling
   useEffect(() => {
@@ -150,7 +133,7 @@ export function Hero({
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [reduced, userPaused, activeVariant]);
+  }, [reduced, userPaused]);
 
   // Smooth, restrained 3D mouse parallax on fine-pointer desktop (disabled on touch)
   useEffect(() => {
@@ -236,35 +219,30 @@ export function Hero({
       ref={sectionRef}
       id="home"
       data-tab-hidden={tabHidden ? 'true' : 'false'}
-      data-hero-variant={activeVariant}
-      className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden bg-[#080A0C] pt-24 pb-8 sm:pt-28 sm:pb-10 lg:pb-14"
+      className="relative flex min-h-[100svh] w-full flex-col justify-start overflow-hidden bg-[#080A0C] pt-16 pb-10 md:justify-end md:pt-28 md:pb-10 lg:pb-14"
     >
-      {/* Background Video & Fallback Layer (pointer-events-none so nav/clicks are never blocked) */}
+      {/* Single Shared Video & Poster Layer: 4:3 stage on mobile (<768px) to avoid heavy side-cropping; full-bleed 16:9 background on desktop (>=768px) */}
       <motion.div
         style={{ y: scrollVideoY, opacity: scrollVideoOpacity }}
-        className="pointer-events-none absolute inset-0 overflow-hidden"
+        className="pointer-events-none relative aspect-[4/3] w-full max-h-[360px] shrink-0 overflow-hidden bg-[#080A0C] sm:aspect-[16/10] md:absolute md:inset-0 md:aspect-auto md:h-full md:max-h-none"
       >
         <div className="relative h-full w-full">
-          {/* Immediate Frame 0 poster matching active breakpoint until video frames are ready (or on error / reduced motion) */}
-          <picture
-            key={activeVariant}
-            className="pointer-events-none absolute inset-0 block h-full w-full"
-          >
-            <source srcSet={activeMedia.posterWebp} type="image/webp" />
+          {/* Immediate Frame 0 poster visible from first paint until video frames are ready (or on error / reduced motion) */}
+          <picture className="pointer-events-none absolute inset-0 block h-full w-full">
+            <source srcSet={HERO_POSTER_WEBP_SRC} type="image/webp" />
             <img
-              src={activeMedia.posterJpg}
+              src={HERO_POSTER_JPG_SRC}
               alt="H&M Car Polishing studio detailing film preview"
               fetchPriority="high"
               decoding="async"
-              className={cn('h-full w-full object-cover', activeMedia.objectPositionClass)}
+              className="h-full w-full object-cover object-[44%_45%] md:object-[center_45%]"
             />
           </picture>
 
           {!videoError && (
             <video
-              key={activeVariant}
               ref={videoRef}
-              poster={activeMedia.posterWebp}
+              poster={HERO_POSTER_WEBP_SRC}
               autoPlay={!reduced}
               muted
               loop
@@ -281,14 +259,14 @@ export function Hero({
               onError={() => setVideoError(true)}
               aria-label="H&M Car Polishing detailing and polishing showcase video"
               className={cn(
-                'relative h-full w-full object-cover transition-opacity duration-300',
-                activeMedia.objectPositionClass,
+                'relative h-full w-full object-cover object-[44%_45%] transition-opacity duration-300 md:object-[center_45%]',
                 videoReady ? 'opacity-100' : 'opacity-0'
               )}
             >
-              <source src={activeMedia.webm} type="video/webm" />
+              <source src={HERO_VIDEO_WEBM_SRC} type="video/webm" />
+              <source src={HERO_VIDEO_MP4_SRC} type="video/mp4" />
               <source
-                src={activeMedia.mp4}
+                src={HERO_VIDEO_ORIGINAL_MP4_SRC}
                 type="video/mp4"
                 onError={() => setVideoError(true)}
               />
@@ -296,14 +274,14 @@ export function Hero({
           )}
         </div>
 
-        {/* Crisp edge-only contrast protection (no blur, no light-sweep haze, vehicle center stays vivid) */}
+        {/* Crisp edge-only contrast protection (no blur, no haze, keeps car details clear and vivid) */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(8,10,12,0.38)_0%,transparent_22%)]"
+          className="hidden md:block absolute inset-0 bg-[linear-gradient(to_bottom,rgba(8,10,12,0.38)_0%,transparent_22%)]"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_top,rgba(8,10,12,0.88)_0%,rgba(8,10,12,0.52)_28%,rgba(8,10,12,0.12)_56%,transparent_76%)]"
+          className="absolute inset-0 bg-[linear-gradient(to_top,#080A0C_0%,rgba(8,10,12,0.55)_20%,transparent_48%)] md:bg-[linear-gradient(to_top,rgba(8,10,12,0.88)_0%,rgba(8,10,12,0.52)_28%,rgba(8,10,12,0.12)_56%,transparent_76%)]"
         />
         <div
           aria-hidden="true"
@@ -329,7 +307,7 @@ export function Hero({
       {/* Foreground 3D Composition */}
       <motion.div
         style={{ y: scrollContentY, opacity: scrollContentOpacity }}
-        className="relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-6 lg:px-12"
+        className="relative z-10 mx-auto -mt-10 w-full max-w-[1440px] px-5 sm:px-6 md:mt-0 lg:px-12"
       >
         <div className="grid grid-cols-1 items-end gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left Column: 3D Typography & Primary CTAs */}
